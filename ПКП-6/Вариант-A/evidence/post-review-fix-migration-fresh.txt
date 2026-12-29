@@ -1,0 +1,44 @@
+# Post-review fix: миграция, путь (а) — fresh пустая БД
+
+Дата: 2026-11-20. Проект: ПКП-6 вариант A. Стенд: compose-проект pkp06
+(postgres 18.3-alpine на 127.0.0.1:55441). База orderflow пересоздана
+пустой перед прогоном.
+
+```text
+PS> docker exec orderflow-postgres06 psql -U orderflow -d postgres -c "DROP DATABASE IF EXISTS orderflow WITH (FORCE);"
+DROP DATABASE
+PS> docker exec orderflow-postgres06 psql -U orderflow -d postgres -c "CREATE DATABASE orderflow;"
+CREATE DATABASE
+
+PS> goose -dir migrations postgres "postgres://orderflow:orderflow-local@localhost:55441/orderflow?sslmode=disable" up
+2026/11/20 18:54:01 OK   00002_messaging.sql (65.56ms)
+2026/11/20 18:54:01 goose: successfully migrated database to version: 2
+goose fresh up exit: 0
+
+PS> goose -dir migrations postgres "postgres://orderflow:orderflow-local@localhost:55441/orderflow?sslmode=disable" status
+2026/11/20 18:54:01     Applied At                  Migration
+2026/11/20 18:54:01     =======================================
+2026/11/20 18:54:01     Fri Nov 20 15:54:01 2026 -- 00002_messaging.sql
+goose status exit: 0
+```
+
+Схема orders после fresh-миграции (ветка CREATE TABLE):
+
+```text
+PS> docker exec orderflow-postgres06 psql -U orderflow -d orderflow -c "\d orders"
+   Column    |           Type           | Collation | Nullable | Default
+-------------+--------------------------+-----------+----------+---------
+ id          | text                     |           | not null |
+ status      | text                     |           | not null |
+ version     | bigint                   |           | not null |
+ total_cents | bigint                   |           | not null |
+ lines       | jsonb                    |           | not null |
+ created_at  | timestamp with time zone |           | not null | now()
+Indexes:
+    "orders_pkey" PRIMARY KEY, btree (id)
+Check constraints:
+    "orders_total_cents_check" CHECK (total_cents > 0)
+```
+
+Вывод: fresh-путь применяется на пустой БД, exit 0, NOT NULL и CHECK
+симметричны ожидаемой схеме.

@@ -1,0 +1,93 @@
+# Post-review fix: миграция, путь (б) — legacy таблица с данными
+
+Дата: 2026-11-20. Вторая БД orderflow_legacy в том же postgres (compose
+pkp06). Legacy-имитация предшественницы из ПКП-5: ПКП-5 хранила заказы
+в памяти (internal/order/memory), из SQL-схемы остаётся только
+идентификатор, поэтому legacy-таблица — orders(id) с двумя строками.
+
+```text
+PS> docker exec orderflow-postgres06 psql -U orderflow -d postgres -c "DROP DATABASE IF EXISTS orderflow_legacy WITH (FORCE);"
+PS> docker exec orderflow-postgres06 psql -U orderflow -d postgres -c "CREATE DATABASE orderflow_legacy;"
+PS> docker exec orderflow-postgres06 psql -U orderflow -d orderflow_legacy -v ON_ERROR_STOP=1 -c "CREATE TABLE orders (id text PRIMARY KEY);" -c "INSERT INTO orders (id) VALUES ('drop-pkp5-001'), ('drop-pkp5-002');"
+CREATE TABLE
+INSERT 0 2
+```
+
+## Шаг 1: миграция без бэкфилла — guard с понятной ошибкой
+
+Старый legacy-путь падал здесь с 23502 (SET NOT NULL на непустой
+таблице). Теперь колонки добавляются с DEFAULT и бэкфиллятся; блокирует
+только осознанная проверка CHECK с понятным сообщением (SQLSTATE P0001):
+
+```text
+PS> goose -dir migrations postgres "postgres://orderflow:orderflow-local@localhost:55441/orderflow_legacy?sslmode=disable" up
+2026/11/20 18:55:42 goose run: ERROR 00002_messaging.sql: ... ERROR:
+orders_total_cents_check: 2 строк(и) orders имеют total_cents <= 0
+(legacy-данные без вычислимой суммы); транзакция миграции откачена.
+Восстановление: добавьте legacy-строкам бизнес-данные lines с позициями
+заказа (ALTER TABLE orders ADD COLUMN IF NOT EXISTS lines jsonb;
+UPDATE orders SET lines = '[{"sku":"...","quantity":1,"unit_cents":12900}]'::jsonb)
+и повторите миграцию (SQLSTATE P0001)
+goose legacy guard exit: 1
+
+PS> goose ... status
+2026/11/20 18:54:58     Pending                  -- 00002_messaging.sql
+status exit: 0
+
+PS> docker exec ... psql -d orderflow_legacy -c "UPDATE orders SET total_cents = 12900 WHERE id = 'drop-pkp5-001';"
+ERROR:  column "total_cents" of relation "orders" does not exist
+```
+
+Вывод шага 1: транзакция миграции полностью откачена (goose_db_version
+остался на 0, колонок нет), сообщение об ошибке — действие по
+восстановлению, а не 23502.
+
+## Шаг 2: восстановление по регламенту и повторный прогон
+
+```text
+PS> psql -d orderflow_legacy -c "ALTER TABLE orders ADD COLUMN IF NOT EXISTS lines jsonb;"
+ALTER TABLE
+PS> psql -c "UPDATE orders SET lines = '[{"sku": "DROP-HOODIE-001", "quantity": 1, "unit_cents": 12900}]'::jsonb WHERE id = 'drop-pkp5-001';"
+UPDATE 1
+PS> psql -c "UPDATE orders SET lines = '[{"sku": "DROP-MUG-002", "quantity": 3, "unit_cents": 1500}]'::jsonb WHERE id = 'drop-pkp5-002';"
+UPDATE 1
+
+PS> goose -dir migrations postgres ".../orderflow_legacy?sslmode=disable" up
+2026/11/20 18:57:16 OK   00002_messaging.sql (53.12ms)
+2026/11/20 18:57:16 goose: successfully migrated database to version: 2
+goose legacy rerun exit: 0
+```
+
+Миграция идемпотентна (IF NOT EXISTS + бэкфилл WHERE NULL), total_cents
+вычислен из строк заказа (SUM(quantity * unit_cents)).
+
+## Шаг 3: верификация результата legacy-пути
+
+```text
+PS> psql -d orderflow_legacy -c "SELECT id, status, version, total_cents, lines, created_at IS NOT NULL AS has_created_at FROM orders ORDER BY id;"
+      id       | status  | version | total_cents |                              lines                               | has_created_at
+---------------+---------+---------+-------------+------------------------------------------------------------------+----------------
+ drop-pkp5-001 | PENDING |       1 |       12900 | [{"sku": "DROP-HOODIE-001", "quantity": 1, "unit_cents": 12900}] | t
+ drop-pkp5-002 | PENDING |       1 |        4500 | [{"sku": "DROP-MUG-002", "quantity": 3, "unit_cents": 1500}]     | t
+(2 rows)
+
+PS> psql -c "SELECT conname FROM pg_constraint WHERE conrelid='orders'::regclass AND conname='orders_total_cents_check';"
+         conname
+--------------------------
+ orders_total_cents_check
+(1 row)
+
+PS> psql -c "INSERT INTO orders (id, total_cents, lines) VALUES ('drop-new-003', 100, '[{"qty": 1}]'::jsonb) RETURNING id, status, version, total_cents;"
+      id       | status  | version | total_cents
+--------------+---------+---------+-------------
+ drop-new-003 | PENDING |       1 |         100
+(1 row)
+
+PS> psql -c "INSERT INTO orders (id, total_cents, lines) VALUES ('bad-004', 0, '[]'::jsonb);"
+ERROR:  new row for relation "orders" violates check constraint "orders_total_cents_check"
+DETAIL:  Failing row contains (bad-004, [], PENDING, 1, 0, 2026-11-20 15:57:34.221955+00).
+```
+
+Вывод: legacy-данные сохранены и дополнены (status/version по DEFAULT
+домена, total_cents вычислен), NOT NULL и CHECK симметричны fresh-ветке,
+CHECK отбраковывает невалидные новые строки, миграция завершается exit 0.

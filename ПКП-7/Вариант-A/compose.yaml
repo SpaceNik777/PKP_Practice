@@ -1,0 +1,79 @@
+name: orderflow-cqrs09
+services:
+  command-db:
+    image: postgres:17.6
+    environment:
+      POSTGRES_DB: orders
+      POSTGRES_PASSWORD: admin_command_demo
+    volumes:
+      - command_data:/var/lib/postgresql/data
+      - ./migrations/command:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U postgres -d orders"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  query-db:
+    image: postgres:17.6
+    environment:
+      POSTGRES_DB: views
+      POSTGRES_PASSWORD: admin_query_demo
+    volumes:
+      - query_data:/var/lib/postgresql/data
+      - ./migrations/query:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U postgres -d views"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  kafka:
+    image: docker.redpanda.com/redpandadata/redpanda:v26.2.1
+    command: [redpanda, start, --mode=dev-container, --smp=1, --memory=512M, --default-log-level=warn, "--kafka-addr=internal://0.0.0.0:29092", "--advertise-kafka-addr=internal://kafka:29092"]
+    volumes: [broker_data:/var/lib/redpanda/data]
+    healthcheck:
+      test: [CMD, rpk, cluster, info, -X, brokers=localhost:29092]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+  topic-init:
+    image: docker.redpanda.com/redpandadata/redpanda:v26.2.1
+    depends_on:
+      kafka: {condition: service_healthy}
+    entrypoint: [/bin/sh, -c]
+    command: ["rpk topic describe order.events.v1 -X brokers=kafka:29092 >/dev/null 2>&1 || rpk topic create order.events.v1 -p 1 -r 1 -c retention.ms=-1 -X brokers=kafka:29092"]
+  order-command:
+    build:
+      context: .
+      args: {SERVICE: order-command}
+    environment:
+      DATABASE_URL: postgres://command_app:command_demo@command-db:5432/orders?sslmode=disable&pool_max_conns=8
+      KAFKA_BROKER: kafka:29092
+    ports: ["127.0.0.1:58291:8080"]
+    depends_on:
+      command-db: {condition: service_healthy}
+    stop_grace_period: 15s
+  checks:
+    profiles: [test]
+    build:
+      context: .
+      target: checks
+      args: {SERVICE: order-command}
+    environment:
+      COMMAND_DSN: postgres://command_app:command_demo@command-db:5432/orders?sslmode=disable
+      QUERY_DSN: postgres://query_projector:projector_demo@query-db:5432/views?sslmode=disable
+  order-query:
+    build:
+      context: .
+      args: {SERVICE: order-query}
+    environment:
+      DATABASE_URL: postgres://query_reader:reader_demo@query-db:5432/views?sslmode=disable&pool_max_conns=8
+      PROJECTOR_DATABASE_URL: postgres://query_projector:projector_demo@query-db:5432/views?sslmode=disable&pool_max_conns=4
+      KAFKA_BROKER: kafka:29092
+    ports: ["127.0.0.1:58292:8080"]
+    depends_on:
+      query-db: {condition: service_healthy}
+    stop_grace_period: 15s
+volumes:
+  command_data:
+  query_data:
+  broker_data:

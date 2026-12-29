@@ -1,0 +1,9 @@
+﻿goose.exe : 2026/11/20 18:18:11     Applied At                  Migration
+строка:4 знак:100
++ ... ess -Force; & "C:\Users\Nikit\go\bin\goose.exe" -dir migrations postg ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (2026/11/20 18:1...      Migration:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+2026/11/20 18:18:11     =======================================
+2026/11/20 18:18:11     Fri Nov 20 15:02:28 2026 -- 00002_messaging.sql

@@ -1,0 +1,17 @@
+﻿  consumer_name   |            message_id            |       topic       | partition_id | offset_id 
+------------------+----------------------------------+-------------------+--------------+-----------
+ order-command-v1 | 8f87ce50a2f236afb925df1ae2fa8e22 | order.commands.v1 |            0 |         1
+ order-command-v1 | 57e3bf1c71f628a28e77344ab890a930 | order.commands.v1 |            0 |         2
+(2 rows)
+
+      id      | status  | version | total_cents 
+--------------+---------+---------+-------------
+ drop-2026-a2 | PENDING |       1 |       12900
+(1 row)
+
+                id                |      event_type       |      topic       | attempts | published 
+----------------------------------+-----------------------+------------------+----------+-----------
+ f67185cb671cafd50222508037125c61 | order.created         | order.events.v1  |        0 | t
+ b2a6c92497632950d9b462c7c07708fd | order.create_rejected | order.results.v1 |        0 | t
+(2 rows)
+

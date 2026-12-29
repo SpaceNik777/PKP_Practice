@@ -1,0 +1,45 @@
+﻿[ПОЯСНЕНИЕ К АРТЕФАКТУ — документация; записанный ниже лог не изменялся]
+Промежуточный (показанный ниже) post-review-прогон `go test ./...` выполнялся
+параллельно с поднятой БД стенда для миграционных проверок (fresh/legacy).
+Единственный FAIL — TestClaimReturnsReadyMessages «got map[]» —
+детерминированный конфликт общих данных: order-интеграционные тесты не чистят
+outbox_messages; при накоплении ≥100 неопубликованных строк с более ранним
+created_at Claim (LIMIT 100, ORDER BY created_at) возвращает их вместо свежих
+строк теста. Сам тест документирует это в internal/platform/outbox/store_test.go
+(строки 64-67 — зависимость прогона от остатков в общей БД, строка 19 —
+claimLimit=100). Финальные gate-test (evidence/post-review-fix-gate-test.txt)
+и gate-race (evidence/post-review-fix-gate-race.txt) прогоны зелёные на чистом
+состоянии БД.
+
+go version go1.26.8 windows/amd64  (CGO_ENABLED=1, CC=C:\Users\Nikit\tools\mingw\mingw64\bin\gcc.exe)
+
+PS> C:\Users\Nikit\tools\go\bin\go.exe fmt ./...
+fmt exit: 0
+
+PS> C:\Users\Nikit\tools\go\bin\go.exe vet ./...
+vet exit: 0
+PS> $env:CGO_ENABLED=1; $env:CC=C:\Users\Nikit\tools\mingw\mingw64\bin\gcc.exe; C:\Users\Nikit\tools\go\bin\go.exe test -count=1 ./...
+?   	example.com/orderflow/cmd/application-command	[no test files]
+?   	example.com/orderflow/cmd/application-command-producer	[no test files]
+?   	example.com/orderflow/cmd/application-command-worker	[no test files]
+?   	example.com/orderflow/cmd/kafka-producer	[no test files]
+ok  	example.com/orderflow/cmd/order-command-worker	1.377s
+?   	example.com/orderflow/cmd/outbox-relay	[no test files]
+ok  	example.com/orderflow/internal/application	0.470s
+?   	example.com/orderflow/internal/application/memory	[no test files]
+?   	example.com/orderflow/internal/limits	[no test files]
+ok  	example.com/orderflow/internal/limits/httpclient	3.083s
+ok  	example.com/orderflow/internal/messaging	0.524s
+ok  	example.com/orderflow/internal/order	2.671s
+?   	example.com/orderflow/internal/order/memory	[no test files]
+ok  	example.com/orderflow/internal/platform/config	0.628s
+ok  	example.com/orderflow/internal/platform/httpserver	7.696s
+ok  	example.com/orderflow/internal/platform/inbox	1.592s
+--- FAIL: TestClaimReturnsReadyMessages (0.04s)
+    store_test.go:119: ready messages not claimed: got map[]
+FAIL
+FAIL	example.com/orderflow/internal/platform/outbox	2.305s
+?   	example.com/orderflow/internal/platform/resilience	[no test files]
+ok  	example.com/orderflow/internal/platform/workqueue	0.830s
+FAIL
+test exit: 1

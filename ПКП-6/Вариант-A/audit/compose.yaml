@@ -1,0 +1,16 @@
+# Use only with audit/run.py and the base compose.yaml.
+services:
+  postgres:
+    container_name: !reset null
+    ports: !override
+      - "127.0.0.1:${PKP06_AUDIT_PG_PORT:?required}:5432"
+    command: ["postgres", "-c", "track_commit_timestamp=on", "-c", "shared_preload_libraries=pg_stat_statements"]
+  kafka:
+    container_name: !reset null
+    ports: !override
+      - "127.0.0.1:${PKP06_AUDIT_KAFKA_PORT:?required}:19096"
+    environment:
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT_HOST://127.0.0.1:${PKP06_AUDIT_KAFKA_PORT:?required},PLAINTEXT://kafka:19092"
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --list >/dev/null 2>&1"]

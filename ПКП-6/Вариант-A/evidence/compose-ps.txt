@@ -1,0 +1,3 @@
+﻿NAME                   IMAGE                  STATUS                    PORTS
+orderflow-kafka06      apache/kafka:4.3.1     Up 17 minutes (healthy)   127.0.0.1:19096->19096/tcp
+orderflow-postgres06   postgres:18.3-alpine   Up 16 minutes (healthy)   127.0.0.1:55441->5432/tcp

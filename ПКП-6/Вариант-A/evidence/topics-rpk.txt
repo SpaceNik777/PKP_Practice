@@ -1,0 +1,4 @@
+﻿NAME               PARTITIONS  REPLICAS
+order.commands.v1  3           1
+order.events.v1    3           1
+order.results.v1   3           1

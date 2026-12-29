@@ -1,0 +1,8 @@
+﻿PS D:\...> C:\Users\Nikit\tools\go\bin\go.exe version
+go version go1.26.8 windows/amd64
+
+PS> C:\Users\Nikit\tools\go\bin\go.exe fmt ./...
+fmt exit: 0
+
+PS> C:\Users\Nikit\tools\go\bin\go.exe vet ./...
+vet exit: 0

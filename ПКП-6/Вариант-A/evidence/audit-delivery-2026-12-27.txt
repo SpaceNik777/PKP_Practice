@@ -1,0 +1,618 @@
+$ go build -o C:\Users\Nikit\AppData\Local\Temp\pkp06audit-a453d626176afs_0rws_\worker.exe ./cmd/order-command-worker
+
+$ go build -o C:\Users\Nikit\AppData\Local\Temp\pkp06audit-a453d626176afs_0rws_\relay.exe ./cmd/outbox-relay
+
+$ go version
+go version go1.27.0 windows/amd64
+project=pkp06audit-a453d626176a postgres=127.0.0.1:58908 kafka=127.0.0.1:58909
+$ docker compose --env-file nul -p pkp06audit-a453d626176a -f compose.yaml -f audit/compose.yaml up -d --wait --wait-timeout 180 postgres kafka
+ Network pkp06audit-a453d626176a_default Creating 
+ Volume pkp06audit-a453d626176a_pgdata Creating 
+ Volume pkp06audit-a453d626176a_pgdata Created 
+ Network pkp06audit-a453d626176a_default Created 
+ Container pkp06audit-a453d626176a-postgres-1 Creating 
+ Container pkp06audit-a453d626176a-kafka-1 Creating 
+ Container pkp06audit-a453d626176a-postgres-1 Created 
+ Container pkp06audit-a453d626176a-kafka-1 Created 
+ Container pkp06audit-a453d626176a-postgres-1 Starting 
+ Container pkp06audit-a453d626176a-kafka-1 Starting 
+ Container pkp06audit-a453d626176a-postgres-1 Started 
+ Container pkp06audit-a453d626176a-kafka-1 Started 
+ Container pkp06audit-a453d626176a-kafka-1 Waiting 
+ Container pkp06audit-a453d626176a-postgres-1 Waiting 
+ Container pkp06audit-a453d626176a-postgres-1 Healthy 
+ Container pkp06audit-a453d626176a-kafka-1 Healthy
+$ docker compose --env-file nul -p pkp06audit-a453d626176a -f compose.yaml -f audit/compose.yaml run --rm --no-deps kafka-init
+ Container pkp06audit-a453d626176a-kafka-init-run-97b367e4f105 Creating 
+ Container pkp06audit-a453d626176a-kafka-init-run-97b367e4f105 Created 
+WARNING: Due to limitations in metric names, topics with a period ('.') or underscore ('_') could collide. To avoid issues it is best to use either, but not both.
+Created topic order.commands.v1.
+WARNING: Due to limitations in metric names, topics with a period ('.') or underscore ('_') could collide. To avoid issues it is best to use either, but not both.
+Created topic order.events.v1.
+WARNING: Due to limitations in metric names, topics with a period ('.') or underscore ('_') could collide. To avoid issues it is best to use either, but not both.
+Created topic order.results.v1.
+$ goose -dir migrations postgres postgres://orderflow:orderflow-local@127.0.0.1:58908/orderflow?sslmode=disable up
+2026/12/27 23:13:30 OK   00002_messaging.sql (46.65ms)
+2026/12/27 23:13:30 goose: successfully migrated database to version: 2
+$ go vet ./...
+
+$ go test -p 1 -count=1 -v ./...
+=== RUN   TestDeliveryAudit
+    delivery_test.go:25: run via python audit/run.py
+--- SKIP: TestDeliveryAudit (0.00s)
+PASS
+ok  	example.com/orderflow/audit	0.095s
+?   	example.com/orderflow/cmd/application-command	[no test files]
+?   	example.com/orderflow/cmd/application-command-producer	[no test files]
+?   	example.com/orderflow/cmd/application-command-worker	[no test files]
+?   	example.com/orderflow/cmd/kafka-producer	[no test files]
+=== RUN   TestProcessSkipsBrokenEnvelopeWithoutStoppingPartition
+--- PASS: TestProcessSkipsBrokenEnvelopeWithoutStoppingPartition (0.00s)
+=== RUN   TestProcessSkipsEnvelopeValidationFailure
+--- PASS: TestProcessSkipsEnvelopeValidationFailure (0.00s)
+=== RUN   TestProcessSkipsMessageIDReused
+--- PASS: TestProcessSkipsMessageIDReused (0.00s)
+=== RUN   TestProcessSkipsMalformedPayload
+--- PASS: TestProcessSkipsMalformedPayload (0.00s)
+=== RUN   TestProcessStopsPartitionOnTransientError
+--- PASS: TestProcessStopsPartitionOnTransientError (0.00s)
+=== RUN   TestProcessPassesValidatedCommandToHandler
+--- PASS: TestProcessPassesValidatedCommandToHandler (0.00s)
+PASS
+ok  	example.com/orderflow/cmd/order-command-worker	0.625s
+?   	example.com/orderflow/cmd/outbox-relay	[no test files]
+=== RUN   TestNewValidatesFields
+=== RUN   TestNewValidatesFields/empty_id
+=== RUN   TestNewValidatesFields/empty_author
+=== RUN   TestNewValidatesFields/empty_topic
+--- PASS: TestNewValidatesFields (0.00s)
+    --- PASS: TestNewValidatesFields/empty_id (0.00s)
+    --- PASS: TestNewValidatesFields/empty_author (0.00s)
+    --- PASS: TestNewValidatesFields/empty_topic (0.00s)
+=== RUN   TestNewCreatesDraft
+--- PASS: TestNewCreatesDraft (0.00s)
+=== RUN   TestSubmitTransitionsDraftToSubmitted
+--- PASS: TestSubmitTransitionsDraftToSubmitted (0.00s)
+=== RUN   TestSubmitCannotBeRepeated
+--- PASS: TestSubmitCannotBeRepeated (0.00s)
+=== RUN   TestSubmitChecksActiveApplicationsLimitForAuthor
+--- PASS: TestSubmitChecksActiveApplicationsLimitForAuthor (0.00s)
+=== RUN   TestSubmitDoesNotChangeApplicationWhenLimitDenied
+--- PASS: TestSubmitDoesNotChangeApplicationWhenLimitDenied (0.00s)
+=== RUN   TestServiceCreatesSubmitsAndRejectsRepeatedSubmit
+--- PASS: TestServiceCreatesSubmitsAndRejectsRepeatedSubmit (0.00s)
+=== RUN   TestServiceSubmitOfMissingApplication
+--- PASS: TestServiceSubmitOfMissingApplication (0.00s)
+=== RUN   TestServicePropagatesCancelledContext
+--- PASS: TestServicePropagatesCancelledContext (0.00s)
+PASS
+ok  	example.com/orderflow/internal/application	0.391s
+?   	example.com/orderflow/internal/application/memory	[no test files]
+?   	example.com/orderflow/internal/limits	[no test files]
+=== RUN   TestRetriesTwo503ThenSucceedsWithStableIdempotencyKey
+--- PASS: TestRetriesTwo503ThenSucceedsWithStableIdempotencyKey (0.01s)
+=== RUN   TestDeadlineStopsRequest
+--- PASS: TestDeadlineStopsRequest (0.00s)
+=== RUN   TestBulkheadFailsFastAtTwentyConcurrentCalls
+--- PASS: TestBulkheadFailsFastAtTwentyConcurrentCalls (0.01s)
+=== RUN   TestBusinessDenialIsNotRetried
+--- PASS: TestBusinessDenialIsNotRetried (0.00s)
+PASS
+ok  	example.com/orderflow/internal/limits/httpclient	0.825s
+=== RUN   TestProcessPassesDecodedOrderToCreator
+--- PASS: TestProcessPassesDecodedOrderToCreator (0.00s)
+=== RUN   TestProcessRejectsUnsupportedVersionWithoutCallingCreator
+--- PASS: TestProcessRejectsUnsupportedVersionWithoutCallingCreator (0.00s)
+=== RUN   TestProcessReturnsCreatorError
+--- PASS: TestProcessReturnsCreatorError (0.00s)
+=== RUN   TestProcessApplicationPassesDecodedApplicationToCreator
+--- PASS: TestProcessApplicationPassesDecodedApplicationToCreator (0.00s)
+=== RUN   TestProcessApplicationRejectsOrderCommand
+--- PASS: TestProcessApplicationRejectsOrderCommand (0.00s)
+=== RUN   TestProcessApplicationRejectsEmptyPayloadField
+--- PASS: TestProcessApplicationRejectsEmptyPayloadField (0.00s)
+=== RUN   TestNewEventIDUnique
+--- PASS: TestNewEventIDUnique (0.00s)
+=== RUN   TestEventEnvelopeRoundTrip
+--- PASS: TestEventEnvelopeRoundTrip (0.00s)
+PASS
+ok  	example.com/orderflow/internal/messaging	0.552s
+=== RUN   TestHandleCreatesOrderAtomically
+--- PASS: TestHandleCreatesOrderAtomically (0.03s)
+=== RUN   TestHandleDuplicateRedelivery
+--- PASS: TestHandleDuplicateRedelivery (0.02s)
+=== RUN   TestHandleDetectsMessageIDReuse
+--- PASS: TestHandleDetectsMessageIDReuse (0.03s)
+=== RUN   TestHandleRejectsInvalidCommand
+--- PASS: TestHandleRejectsInvalidCommand (0.02s)
+=== RUN   TestHandleDuplicateRejectedCommand
+--- PASS: TestHandleDuplicateRejectedCommand (0.02s)
+=== RUN   TestHandleConcurrentRedelivery
+--- PASS: TestHandleConcurrentRedelivery (0.03s)
+=== RUN   TestNewValidatesLines
+=== RUN   TestNewValidatesLines/empty_id
+=== RUN   TestNewValidatesLines/no_lines
+=== RUN   TestNewValidatesLines/empty_sku
+=== RUN   TestNewValidatesLines/zero_quantity
+=== RUN   TestNewValidatesLines/zero_price
+--- PASS: TestNewValidatesLines (0.00s)
+    --- PASS: TestNewValidatesLines/empty_id (0.00s)
+    --- PASS: TestNewValidatesLines/no_lines (0.00s)
+    --- PASS: TestNewValidatesLines/empty_sku (0.00s)
+    --- PASS: TestNewValidatesLines/zero_quantity (0.00s)
+    --- PASS: TestNewValidatesLines/zero_price (0.00s)
+=== RUN   TestOrderComputesTotalAndProtectsLines
+--- PASS: TestOrderComputesTotalAndProtectsLines (0.00s)
+=== RUN   TestOrderCannotBeConfirmedTwice
+--- PASS: TestOrderCannotBeConfirmedTwice (0.00s)
+=== RUN   TestServiceCreatesOrderAndRejectsDuplicate
+--- PASS: TestServiceCreatesOrderAndRejectsDuplicate (0.00s)
+=== RUN   TestServicePropagatesCancelledContext
+--- PASS: TestServicePropagatesCancelledContext (0.00s)
+PASS
+ok  	example.com/orderflow/internal/order	0.302s
+?   	example.com/orderflow/internal/order/memory	[no test files]
+=== RUN   TestLoadRejectsInvalidShutdownTimeout
+--- PASS: TestLoadRejectsInvalidShutdownTimeout (0.00s)
+=== RUN   TestLoadRequiresServiceNameAbsent
+--- PASS: TestLoadRequiresServiceNameAbsent (0.00s)
+=== RUN   TestLoadRejectsEmptyServiceName
+--- PASS: TestLoadRejectsEmptyServiceName (0.00s)
+=== RUN   TestLoadAcceptsValidServiceName
+--- PASS: TestLoadAcceptsValidServiceName (0.00s)
+=== RUN   TestLoadWorkersAndQueueCapacity
+--- PASS: TestLoadWorkersAndQueueCapacity (0.00s)
+=== RUN   TestLoadRejectsInvalidWorkers
+--- PASS: TestLoadRejectsInvalidWorkers (0.00s)
+=== RUN   TestLoadRejectsNegativeQueueCapacity
+--- PASS: TestLoadRejectsNegativeQueueCapacity (0.00s)
+PASS
+ok  	example.com/orderflow/internal/platform/config	0.478s
+=== RUN   TestLivezReturnsOK
+--- PASS: TestLivezReturnsOK (0.03s)
+=== RUN   TestReadinessReady
+--- PASS: TestReadinessReady (0.00s)
+=== RUN   TestReadinessNotReadyOnPingFailure
+--- PASS: TestReadinessNotReadyOnPingFailure (0.00s)
+=== RUN   TestReadinessDraining
+--- PASS: TestReadinessDraining (0.00s)
+=== RUN   TestPingerRespectsContextCancellation
+--- PASS: TestPingerRespectsContextCancellation (0.05s)
+=== RUN   TestValidRequestIDContract
+=== RUN   TestValidRequestIDContract/minimal_length
+=== RUN   TestValidRequestIDContract/maximal_length
+=== RUN   TestValidRequestIDContract/letters_digits_dash_underscore
+=== RUN   TestValidRequestIDContract/too_short
+=== RUN   TestValidRequestIDContract/too_long
+=== RUN   TestValidRequestIDContract/space_inside
+=== RUN   TestValidRequestIDContract/cyrillic
+=== RUN   TestValidRequestIDContract/special_characters
+=== RUN   TestValidRequestIDContract/empty
+--- PASS: TestValidRequestIDContract (0.00s)
+    --- PASS: TestValidRequestIDContract/minimal_length (0.00s)
+    --- PASS: TestValidRequestIDContract/maximal_length (0.00s)
+    --- PASS: TestValidRequestIDContract/letters_digits_dash_underscore (0.00s)
+    --- PASS: TestValidRequestIDContract/too_short (0.00s)
+    --- PASS: TestValidRequestIDContract/too_long (0.00s)
+    --- PASS: TestValidRequestIDContract/space_inside (0.00s)
+    --- PASS: TestValidRequestIDContract/cyrillic (0.00s)
+    --- PASS: TestValidRequestIDContract/special_characters (0.00s)
+    --- PASS: TestValidRequestIDContract/empty (0.00s)
+=== RUN   TestRequestIDAccepted
+--- PASS: TestRequestIDAccepted (0.00s)
+=== RUN   TestRequestIDReplacedWhenInvalid
+--- PASS: TestRequestIDReplacedWhenInvalid (0.00s)
+=== RUN   TestRequestIDGeneratedWhenAbsent
+--- PASS: TestRequestIDGeneratedWhenAbsent (0.00s)
+=== RUN   TestShutdownWaitsForActiveSlowRequest
+--- PASS: TestShutdownWaitsForActiveSlowRequest (3.16s)
+=== RUN   TestShutdownTimesOutWhenBudgetInsufficient
+--- PASS: TestShutdownTimesOutWhenBudgetInsufficient (1.00s)
+=== RUN   TestSubmitApplicationAccepted
+--- PASS: TestSubmitApplicationAccepted (0.00s)
+=== RUN   TestSubmitApplicationReturns429WithRetryAfter
+--- PASS: TestSubmitApplicationReturns429WithRetryAfter (0.00s)
+PASS
+ok  	example.com/orderflow/internal/platform/httpserver	5.172s
+=== RUN   TestRegisterNewMessage
+--- PASS: TestRegisterNewMessage (0.02s)
+=== RUN   TestRegisterDuplicateSamePayload
+--- PASS: TestRegisterDuplicateSamePayload (0.02s)
+=== RUN   TestRegisterDuplicateChangedPayload
+--- PASS: TestRegisterDuplicateChangedPayload (0.02s)
+=== RUN   TestRegisterIsolatedPerConsumer
+--- PASS: TestRegisterIsolatedPerConsumer (0.01s)
+PASS
+ok  	example.com/orderflow/internal/platform/inbox	0.176s
+=== RUN   TestClaimReturnsReadyMessages
+--- PASS: TestClaimReturnsReadyMessages (0.04s)
+=== RUN   TestClaimSkipsFreshLease
+--- PASS: TestClaimSkipsFreshLease (0.02s)
+=== RUN   TestClaimPicksExpiredLease
+--- PASS: TestClaimPicksExpiredLease (0.03s)
+=== RUN   TestClaimRespectsOrdering
+--- PASS: TestClaimRespectsOrdering (0.04s)
+=== RUN   TestMarkPublishedOwnerGuard
+--- PASS: TestMarkPublishedOwnerGuard (0.03s)
+=== RUN   TestMarkFailedBackoffAndTruncation
+--- PASS: TestMarkFailedBackoffAndTruncation (0.03s)
+=== RUN   TestMarkFailedRespectsLeaseOwner
+--- PASS: TestMarkFailedRespectsLeaseOwner (0.04s)
+=== RUN   TestReleaseFreesOwnerLeases
+--- PASS: TestReleaseFreesOwnerLeases (0.05s)
+=== RUN   TestClaimSkipsNotYetDue
+--- PASS: TestClaimSkipsNotYetDue (0.03s)
+PASS
+ok  	example.com/orderflow/internal/platform/outbox	0.441s
+?   	example.com/orderflow/internal/platform/resilience	[no test files]
+=== RUN   TestQueueRejectsWhenCapacityIsExhausted
+--- PASS: TestQueueRejectsWhenCapacityIsExhausted (0.00s)
+=== RUN   TestCloseDrainsAcceptedJobsAndRejectsNewOnes
+--- PASS: TestCloseDrainsAcceptedJobsAndRejectsNewOnes (0.00s)
+=== RUN   TestCloseDeadlineCancelsRunningJob
+--- PASS: TestCloseDeadlineCancelsRunningJob (0.00s)
+PASS
+ok  	example.com/orderflow/internal/platform/workqueue	0.563s
+$ docker compose --env-file nul -p pkp06audit-a453d626176a -f compose.yaml -f audit/compose.yaml exec -T postgres createdb -U orderflow legacy_audit
+
+$ docker compose --env-file nul -p pkp06audit-a453d626176a -f compose.yaml -f audit/compose.yaml exec -T postgres psql -XAt -v ON_ERROR_STOP=1 -U orderflow -d legacy_audit -c CREATE TABLE orders (id text PRIMARY KEY); INSERT INTO orders VALUES ('legacy-a'), ('legacy-b');
+CREATE TABLE
+INSERT 0 2
+$ goose -dir migrations postgres postgres://orderflow:orderflow-local@127.0.0.1:58908/legacy_audit?sslmode=disable up
+2026/12/27 23:13:48 goose run: ERROR 00002_messaging.sql: failed to run SQL migration: failed to execute SQL query "DO $$\nDECLARE\n    violations bigint;\nBEGIN\n    IF NOT EXISTS (\n        SELECT 1 FROM pg_constraint\n        WHERE conname = 'orders_total_cents_check'\n          AND conrelid = 'orders'::regclass\n    ) THEN\n        SELECT count(*) INTO violations\n        FROM orders\n        WHERE total_cents <= 0;\n        IF violations > 0 THEN\n            RAISE EXCEPTION\n                'orders_total_cents_check: % строк(и) orders имеют total_cents <= 0 (legacy-данные без вычислимой суммы); транзакция миграции откачена. Восстановление: добавьте legacy-строкам бизнес-данные lines с позициями заказа (ALTER TABLE orders ADD COLUMN IF NOT EXISTS lines jsonb; UPDATE orders SET lines = ''[{\"sku\":\"...\",\"quantity\":1,\"unit_cents\":12900}]''::jsonb) и повторите миграцию',\n                violations;\n        END IF;\n        ALTER TABLE orders\n            ADD CONSTRAINT orders_total_cents_check CHECK (total_cents > 0);\n    END IF;\nEND $$;": ERROR: orders_total_cents_check: 2 строк(и) orders имеют total_cents <= 0 (legacy-данные без вычислимой суммы); транзакция миграции откачена. Восстановление: добавьте legacy-строкам бизнес-данные lines с позициями заказа (ALTER TABLE orders ADD COLUMN IF NOT EXISTS lines jsonb; UPDATE orders SET lines = '[{"sku":"...","quantity":1,"unit_cents":12900}]'::jsonb) и повторите миграцию (SQLSTATE P0001)
+$ docker compose --env-file nul -p pkp06audit-a453d626176a -f compose.yaml -f audit/compose.yaml exec -T postgres psql -XAt -v ON_ERROR_STOP=1 -U orderflow -d legacy_audit -c SELECT count(*) FROM orders -c SELECT count(*) FROM information_schema.columns WHERE table_name='orders' AND table_schema='public' -c SELECT to_regclass('outbox_messages') IS NULL
+2
+1
+t
+$ docker compose --env-file nul -p pkp06audit-a453d626176a -f compose.yaml -f audit/compose.yaml exec -T postgres psql -XAt -v ON_ERROR_STOP=1 -U orderflow -d legacy_audit -c ALTER TABLE orders ADD COLUMN lines jsonb -c UPDATE orders SET lines=jsonb_build_array(jsonb_build_object('sku','ITEM-001','quantity', CASE WHEN id='legacy-a' THEN 1 ELSE 3 END,'unit_cents', CASE WHEN id='legacy-a' THEN 12900 ELSE 1500 END))
+ALTER TABLE
+UPDATE 2
+$ goose -dir migrations postgres postgres://orderflow:orderflow-local@127.0.0.1:58908/legacy_audit?sslmode=disable up
+2026/12/27 23:13:48 OK   00002_messaging.sql (59.55ms)
+2026/12/27 23:13:48 goose: successfully migrated database to version: 2
+$ docker compose --env-file nul -p pkp06audit-a453d626176a -f compose.yaml -f audit/compose.yaml exec -T postgres psql -XAt -v ON_ERROR_STOP=1 -U orderflow -d legacy_audit -c SELECT id,status,version,total_cents,created_at IS NOT NULL FROM orders ORDER BY id -c SELECT count(*) FROM pg_constraint WHERE conrelid='orders'::regclass AND conname='orders_total_cents_check' AND convalidated
+legacy-a|PENDING|1|12900|t
+legacy-b|PENDING|1|4500|t
+1
+$ docker compose --env-file nul -p pkp06audit-a453d626176a -f compose.yaml -f audit/compose.yaml exec -T postgres createdb -U orderflow delivery_audit
+
+$ goose -dir migrations postgres postgres://orderflow:orderflow-local@127.0.0.1:58908/delivery_audit?sslmode=disable up
+2026/12/27 23:13:49 OK   00002_messaging.sql (59.34ms)
+2026/12/27 23:13:49 goose: successfully migrated database to version: 2
+$ go test -count=1 -timeout 150s -v ./audit -run ^TestDeliveryAudit$
+=== RUN   TestDeliveryAudit
+    delivery_test.go:149: load idle_without_relay elapsed_s=5.002 claim_calls=0 mark_calls=0 relay_sql_calls/s=0.00 relay_exec_ms=0.000 cluster_wal_lsn_bytes=0 (0.0 B/s)
+2026/12/27 23:13:56 outbox relay started owner=DESKTOP-GL2IPEO:26440 brokers=127.0.0.1:58909 lease=15s batch=50
+    delivery_test.go:149: load idle_with_relay elapsed_s=5.003 claim_calls=48 mark_calls=0 relay_sql_calls/s=9.60 relay_exec_ms=2.655 cluster_wal_lsn_bytes=0 (0.0 B/s)
+    delivery_test.go:208: normal flags=off inbox=1 orders=1 outbox=1 published=true status=PENDING total_cents=12900 attempts=0 command_id=cmd-audit-normal command_offset=1:0 group_next=1 event_id=3280444f4100f58bf122ed0f5a3ad06c event_offset=1:0 key=audit-normal
+2026/12/27 23:14:01 committed partition=1 offset=0
+2026/12/27 23:14:01 committed partition=2 offset=0
+2026/12/27 23:14:02 committed partition=2 offset=1
+2026/12/27 23:14:02 committed partition=2 offset=2
+2026/12/27 23:14:02 committed partition=1 offset=1
+2026/12/27 23:14:02 committed partition=0 offset=0
+2026/12/27 23:14:02 committed partition=2 offset=3
+2026/12/27 23:14:02 committed partition=2 offset=4
+2026/12/27 23:14:02 committed partition=2 offset=5
+2026/12/27 23:14:02 committed partition=2 offset=6
+2026/12/27 23:14:02 committed partition=1 offset=2
+2026/12/27 23:14:02 committed partition=0 offset=1
+2026/12/27 23:14:02 committed partition=2 offset=7
+2026/12/27 23:14:02 committed partition=0 offset=2
+2026/12/27 23:14:02 committed partition=0 offset=3
+2026/12/27 23:14:02 committed partition=0 offset=4
+2026/12/27 23:14:02 committed partition=2 offset=8
+2026/12/27 23:14:02 committed partition=0 offset=5
+2026/12/27 23:14:02 committed partition=1 offset=3
+2026/12/27 23:14:02 committed partition=0 offset=6
+2026/12/27 23:14:02 committed partition=1 offset=4
+2026/12/27 23:14:02 committed partition=0 offset=7
+2026/12/27 23:14:03 committed partition=1 offset=5
+2026/12/27 23:14:03 committed partition=1 offset=6
+2026/12/27 23:14:03 committed partition=0 offset=8
+2026/12/27 23:14:03 committed partition=1 offset=7
+2026/12/27 23:14:03 committed partition=1 offset=8
+2026/12/27 23:14:03 committed partition=1 offset=9
+2026/12/27 23:14:03 committed partition=0 offset=9
+2026/12/27 23:14:03 committed partition=0 offset=10
+2026/12/27 23:14:03 committed partition=2 offset=9
+2026/12/27 23:14:03 committed partition=2 offset=10
+2026/12/27 23:14:03 committed partition=1 offset=10
+2026/12/27 23:14:03 committed partition=2 offset=11
+2026/12/27 23:14:03 committed partition=2 offset=12
+2026/12/27 23:14:03 committed partition=1 offset=11
+2026/12/27 23:14:03 committed partition=0 offset=11
+2026/12/27 23:14:03 committed partition=0 offset=12
+2026/12/27 23:14:03 committed partition=2 offset=13
+2026/12/27 23:14:03 committed partition=0 offset=13
+2026/12/27 23:14:03 committed partition=1 offset=12
+2026/12/27 23:14:03 committed partition=0 offset=14
+2026/12/27 23:14:04 committed partition=2 offset=14
+2026/12/27 23:14:04 committed partition=0 offset=15
+2026/12/27 23:14:04 committed partition=2 offset=15
+2026/12/27 23:14:04 committed partition=0 offset=16
+2026/12/27 23:14:04 committed partition=0 offset=17
+2026/12/27 23:14:04 committed partition=0 offset=18
+2026/12/27 23:14:04 committed partition=1 offset=13
+2026/12/27 23:14:04 committed partition=1 offset=14
+2026/12/27 23:14:04 committed partition=0 offset=19
+2026/12/27 23:14:04 committed partition=0 offset=20
+2026/12/27 23:14:04 committed partition=2 offset=16
+2026/12/27 23:14:04 committed partition=0 offset=21
+2026/12/27 23:14:04 committed partition=2 offset=17
+2026/12/27 23:14:04 committed partition=0 offset=22
+2026/12/27 23:14:04 committed partition=1 offset=15
+2026/12/27 23:14:04 committed partition=0 offset=23
+2026/12/27 23:14:04 committed partition=2 offset=18
+2026/12/27 23:14:04 committed partition=2 offset=19
+2026/12/27 23:14:04 committed partition=0 offset=24
+2026/12/27 23:14:04 committed partition=2 offset=20
+2026/12/27 23:14:04 committed partition=1 offset=16
+2026/12/27 23:14:05 committed partition=0 offset=25
+2026/12/27 23:14:05 committed partition=1 offset=17
+2026/12/27 23:14:05 committed partition=1 offset=18
+2026/12/27 23:14:05 committed partition=2 offset=21
+2026/12/27 23:14:05 committed partition=1 offset=19
+2026/12/27 23:14:05 committed partition=0 offset=26
+2026/12/27 23:14:05 committed partition=2 offset=22
+2026/12/27 23:14:05 committed partition=1 offset=20
+2026/12/27 23:14:05 committed partition=1 offset=21
+2026/12/27 23:14:05 committed partition=2 offset=23
+2026/12/27 23:14:05 committed partition=2 offset=24
+2026/12/27 23:14:05 committed partition=1 offset=22
+2026/12/27 23:14:05 committed partition=1 offset=23
+2026/12/27 23:14:05 committed partition=1 offset=24
+2026/12/27 23:14:05 committed partition=2 offset=25
+2026/12/27 23:14:05 committed partition=2 offset=26
+2026/12/27 23:14:05 committed partition=1 offset=25
+2026/12/27 23:14:05 committed partition=1 offset=26
+2026/12/27 23:14:05 committed partition=0 offset=27
+2026/12/27 23:14:06 committed partition=1 offset=27
+2026/12/27 23:14:06 committed partition=2 offset=27
+2026/12/27 23:14:06 committed partition=1 offset=28
+2026/12/27 23:14:06 committed partition=2 offset=28
+2026/12/27 23:14:06 committed partition=1 offset=29
+2026/12/27 23:14:06 committed partition=1 offset=30
+2026/12/27 23:14:06 committed partition=1 offset=31
+2026/12/27 23:14:06 committed partition=1 offset=32
+2026/12/27 23:14:06 committed partition=1 offset=33
+2026/12/27 23:14:06 committed partition=0 offset=28
+2026/12/27 23:14:06 committed partition=0 offset=29
+2026/12/27 23:14:06 committed partition=1 offset=34
+2026/12/27 23:14:06 committed partition=0 offset=30
+2026/12/27 23:14:06 committed partition=2 offset=29
+2026/12/27 23:14:06 committed partition=0 offset=31
+2026/12/27 23:14:06 committed partition=1 offset=35
+2026/12/27 23:14:06 committed partition=1 offset=36
+2026/12/27 23:14:06 committed partition=2 offset=30
+2026/12/27 23:14:06 committed partition=0 offset=32
+2026/12/27 23:14:06 committed partition=2 offset=31
+2026/12/27 23:14:06 committed partition=1 offset=37
+2026/12/27 23:14:07 committed partition=2 offset=32
+2026/12/27 23:14:07 committed partition=0 offset=33
+2026/12/27 23:14:07 committed partition=2 offset=33
+2026/12/27 23:14:07 committed partition=0 offset=34
+2026/12/27 23:14:07 committed partition=1 offset=38
+2026/12/27 23:14:07 committed partition=2 offset=34
+2026/12/27 23:14:07 committed partition=0 offset=35
+2026/12/27 23:14:07 committed partition=1 offset=39
+2026/12/27 23:14:07 committed partition=1 offset=40
+2026/12/27 23:14:07 committed partition=1 offset=41
+2026/12/27 23:14:07 committed partition=2 offset=35
+2026/12/27 23:14:07 committed partition=2 offset=36
+2026/12/27 23:14:07 committed partition=0 offset=36
+2026/12/27 23:14:07 committed partition=0 offset=37
+2026/12/27 23:14:07 committed partition=2 offset=37
+2026/12/27 23:14:07 committed partition=2 offset=38
+2026/12/27 23:14:07 committed partition=2 offset=39
+2026/12/27 23:14:07 committed partition=2 offset=40
+2026/12/27 23:14:07 committed partition=2 offset=41
+2026/12/27 23:14:07 committed partition=1 offset=42
+2026/12/27 23:14:08 committed partition=0 offset=38
+2026/12/27 23:14:08 committed partition=0 offset=39
+2026/12/27 23:14:08 committed partition=0 offset=40
+2026/12/27 23:14:08 committed partition=1 offset=43
+2026/12/27 23:14:08 committed partition=0 offset=41
+2026/12/27 23:14:08 committed partition=0 offset=42
+2026/12/27 23:14:08 committed partition=2 offset=42
+2026/12/27 23:14:08 committed partition=2 offset=43
+2026/12/27 23:14:08 committed partition=1 offset=44
+2026/12/27 23:14:08 committed partition=1 offset=45
+2026/12/27 23:14:08 committed partition=1 offset=46
+2026/12/27 23:14:08 committed partition=2 offset=44
+2026/12/27 23:14:08 committed partition=0 offset=43
+2026/12/27 23:14:08 committed partition=1 offset=47
+2026/12/27 23:14:08 committed partition=1 offset=48
+2026/12/27 23:14:08 committed partition=2 offset=45
+2026/12/27 23:14:08 committed partition=0 offset=44
+2026/12/27 23:14:08 committed partition=2 offset=46
+2026/12/27 23:14:08 committed partition=1 offset=49
+2026/12/27 23:14:08 committed partition=0 offset=45
+2026/12/27 23:14:09 committed partition=2 offset=47
+2026/12/27 23:14:09 committed partition=0 offset=46
+2026/12/27 23:14:09 committed partition=1 offset=50
+2026/12/27 23:14:09 committed partition=0 offset=47
+2026/12/27 23:14:09 committed partition=0 offset=48
+2026/12/27 23:14:09 committed partition=0 offset=49
+2026/12/27 23:14:09 committed partition=1 offset=51
+2026/12/27 23:14:09 committed partition=2 offset=48
+2026/12/27 23:14:09 committed partition=0 offset=50
+2026/12/27 23:14:09 committed partition=0 offset=51
+2026/12/27 23:14:09 committed partition=2 offset=49
+2026/12/27 23:14:09 committed partition=2 offset=50
+2026/12/27 23:14:09 committed partition=0 offset=52
+2026/12/27 23:14:09 committed partition=1 offset=52
+2026/12/27 23:14:09 committed partition=1 offset=53
+2026/12/27 23:14:09 committed partition=2 offset=51
+2026/12/27 23:14:09 committed partition=1 offset=54
+2026/12/27 23:14:09 committed partition=2 offset=52
+2026/12/27 23:14:09 committed partition=0 offset=53
+2026/12/27 23:14:09 committed partition=1 offset=55
+2026/12/27 23:14:10 committed partition=0 offset=54
+2026/12/27 23:14:10 committed partition=2 offset=53
+2026/12/27 23:14:10 committed partition=2 offset=54
+2026/12/27 23:14:10 committed partition=1 offset=56
+2026/12/27 23:14:10 committed partition=1 offset=57
+2026/12/27 23:14:10 committed partition=1 offset=58
+2026/12/27 23:14:10 committed partition=1 offset=59
+2026/12/27 23:14:10 committed partition=1 offset=60
+2026/12/27 23:14:10 committed partition=2 offset=55
+2026/12/27 23:14:10 committed partition=1 offset=61
+2026/12/27 23:14:10 committed partition=0 offset=55
+2026/12/27 23:14:10 committed partition=0 offset=56
+2026/12/27 23:14:10 committed partition=2 offset=56
+2026/12/27 23:14:10 committed partition=0 offset=57
+2026/12/27 23:14:10 committed partition=2 offset=57
+2026/12/27 23:14:10 committed partition=2 offset=58
+2026/12/27 23:14:10 committed partition=1 offset=62
+2026/12/27 23:14:10 committed partition=0 offset=58
+2026/12/27 23:14:10 committed partition=0 offset=59
+2026/12/27 23:14:10 committed partition=0 offset=60
+2026/12/27 23:14:11 committed partition=0 offset=61
+2026/12/27 23:14:11 committed partition=1 offset=63
+2026/12/27 23:14:11 committed partition=2 offset=59
+2026/12/27 23:14:11 committed partition=1 offset=64
+2026/12/27 23:14:11 committed partition=1 offset=65
+2026/12/27 23:14:11 committed partition=2 offset=60
+2026/12/27 23:14:11 committed partition=1 offset=66
+2026/12/27 23:14:11 committed partition=2 offset=61
+2026/12/27 23:14:11 committed partition=1 offset=67
+2026/12/27 23:14:11 committed partition=1 offset=68
+2026/12/27 23:14:11 committed partition=2 offset=62
+2026/12/27 23:14:11 committed partition=1 offset=69
+2026/12/27 23:14:11 committed partition=0 offset=62
+2026/12/27 23:14:11 committed partition=0 offset=63
+2026/12/27 23:14:11 committed partition=1 offset=70
+2026/12/27 23:14:11 committed partition=0 offset=64
+2026/12/27 23:14:11 committed partition=2 offset=63
+2026/12/27 23:14:11 committed partition=1 offset=71
+2026/12/27 23:14:11 committed partition=0 offset=65
+2026/12/27 23:14:11 committed partition=1 offset=72
+2026/12/27 23:14:12 committed partition=2 offset=64
+2026/12/27 23:14:12 committed partition=1 offset=73
+2026/12/27 23:14:12 committed partition=2 offset=65
+2026/12/27 23:14:12 committed partition=2 offset=66
+2026/12/27 23:14:12 committed partition=0 offset=66
+2026/12/27 23:14:12 committed partition=2 offset=67
+2026/12/27 23:14:12 committed partition=1 offset=74
+2026/12/27 23:14:12 committed partition=1 offset=75
+2026/12/27 23:14:12 committed partition=2 offset=68
+2026/12/27 23:14:12 committed partition=0 offset=67
+2026/12/27 23:14:12 committed partition=0 offset=68
+2026/12/27 23:14:12 committed partition=1 offset=76
+2026/12/27 23:14:12 committed partition=1 offset=77
+2026/12/27 23:14:12 committed partition=1 offset=78
+2026/12/27 23:14:12 committed partition=2 offset=69
+2026/12/27 23:14:12 committed partition=2 offset=70
+2026/12/27 23:14:12 committed partition=2 offset=71
+2026/12/27 23:14:12 committed partition=1 offset=79
+2026/12/27 23:14:12 committed partition=0 offset=69
+2026/12/27 23:14:12 committed partition=2 offset=72
+2026/12/27 23:14:13 committed partition=2 offset=73
+2026/12/27 23:14:13 committed partition=0 offset=70
+2026/12/27 23:14:13 committed partition=0 offset=71
+2026/12/27 23:14:13 committed partition=1 offset=80
+2026/12/27 23:14:13 committed partition=2 offset=74
+2026/12/27 23:14:13 committed partition=1 offset=81
+2026/12/27 23:14:13 committed partition=2 offset=75
+2026/12/27 23:14:13 committed partition=2 offset=76
+2026/12/27 23:14:13 committed partition=1 offset=82
+2026/12/27 23:14:13 committed partition=0 offset=72
+2026/12/27 23:14:13 committed partition=1 offset=83
+2026/12/27 23:14:13 committed partition=1 offset=84
+2026/12/27 23:14:13 committed partition=1 offset=85
+2026/12/27 23:14:13 committed partition=2 offset=77
+2026/12/27 23:14:13 committed partition=0 offset=73
+2026/12/27 23:14:13 committed partition=1 offset=86
+2026/12/27 23:14:13 committed partition=0 offset=74
+2026/12/27 23:14:13 committed partition=1 offset=87
+2026/12/27 23:14:13 committed partition=2 offset=78
+2026/12/27 23:14:14 committed partition=1 offset=88
+2026/12/27 23:14:14 committed partition=2 offset=79
+2026/12/27 23:14:14 committed partition=2 offset=80
+2026/12/27 23:14:14 committed partition=2 offset=81
+2026/12/27 23:14:14 committed partition=1 offset=89
+2026/12/27 23:14:14 committed partition=0 offset=75
+2026/12/27 23:14:14 committed partition=0 offset=76
+2026/12/27 23:14:14 committed partition=0 offset=77
+2026/12/27 23:14:14 committed partition=1 offset=90
+2026/12/27 23:14:14 committed partition=2 offset=82
+2026/12/27 23:14:14 committed partition=0 offset=78
+2026/12/27 23:14:14 committed partition=2 offset=83
+2026/12/27 23:14:14 committed partition=0 offset=79
+2026/12/27 23:14:14 committed partition=0 offset=80
+2026/12/27 23:14:14 committed partition=1 offset=91
+2026/12/27 23:14:14 committed partition=1 offset=92
+2026/12/27 23:14:14 committed partition=2 offset=84
+2026/12/27 23:14:14 committed partition=2 offset=85
+2026/12/27 23:14:14 committed partition=2 offset=86
+2026/12/27 23:14:14 committed partition=1 offset=93
+2026/12/27 23:14:14 committed partition=2 offset=87
+2026/12/27 23:14:15 committed partition=0 offset=81
+2026/12/27 23:14:15 committed partition=0 offset=82
+2026/12/27 23:14:15 committed partition=1 offset=94
+2026/12/27 23:14:15 committed partition=0 offset=83
+2026/12/27 23:14:15 committed partition=1 offset=95
+2026/12/27 23:14:15 committed partition=2 offset=88
+2026/12/27 23:14:15 committed partition=0 offset=84
+2026/12/27 23:14:15 committed partition=0 offset=85
+2026/12/27 23:14:15 committed partition=1 offset=96
+2026/12/27 23:14:15 committed partition=2 offset=89
+2026/12/27 23:14:15 committed partition=2 offset=90
+2026/12/27 23:14:15 committed partition=0 offset=86
+2026/12/27 23:14:15 committed partition=2 offset=91
+2026/12/27 23:14:15 committed partition=0 offset=87
+2026/12/27 23:14:15 committed partition=1 offset=97
+2026/12/27 23:14:15 committed partition=1 offset=98
+2026/12/27 23:14:15 committed partition=1 offset=99
+2026/12/27 23:14:15 committed partition=1 offset=100
+2026/12/27 23:14:15 committed partition=1 offset=101
+2026/12/27 23:14:15 committed partition=1 offset=102
+2026/12/27 23:14:16 committed partition=2 offset=92
+2026/12/27 23:14:16 committed partition=1 offset=103
+2026/12/27 23:14:16 committed partition=0 offset=88
+2026/12/27 23:14:16 committed partition=1 offset=104
+2026/12/27 23:14:16 committed partition=2 offset=93
+2026/12/27 23:14:16 committed partition=0 offset=89
+2026/12/27 23:14:16 committed partition=2 offset=94
+2026/12/27 23:14:16 committed partition=2 offset=95
+2026/12/27 23:14:16 committed partition=1 offset=105
+2026/12/27 23:14:16 committed partition=2 offset=96
+2026/12/27 23:14:16 committed partition=1 offset=106
+2026/12/27 23:14:16 committed partition=2 offset=97
+2026/12/27 23:14:16 committed partition=1 offset=107
+2026/12/27 23:14:16 committed partition=2 offset=98
+2026/12/27 23:14:16 committed partition=0 offset=90
+2026/12/27 23:14:16 committed partition=0 offset=91
+2026/12/27 23:14:16 committed partition=2 offset=99
+2026/12/27 23:14:16 committed partition=0 offset=92
+    delivery_test.go:149: load 300_commands_target_20_per_s elapsed_s=15.027 claim_calls=292 mark_calls=300 relay_sql_calls/s=39.40 relay_exec_ms=51.639 cluster_wal_lsn_bytes=729072 (48517.5 B/s)
+    delivery_test.go:242: latency commit_to_Kafka_LogAppendTime n=300 nearest_rank_ms min=5.569 p50=53.973 p95=101.688 p99=105.878 max=125.489
+    delivery_test.go:242: latency commit_to_PostgreSQL_published_at n=300 nearest_rank_ms min=6.703 p50=55.555 p95=103.324 p99=107.958 max=127.292
+2026/12/27 23:14:16 ALERT poison command skipped partition=1 offset=108: validate envelope: invalid command: decode envelope: invalid character 'b' looking for beginning of object key string
+2026/12/27 23:14:16 committed poison skip partition=1 offset=108
+    delivery_test.go:250: poison invalid JSON partition=1 offset=108 group_next=109 unchanged inbox/orders/outbox=301/301/301
+2026/12/27 23:14:17 committed partition=1 offset=109
+2026/12/27 23:14:17 publish outbox 87bbe99db4e4a88aa8b9a2a11a2c40bf: MESSAGE_TOO_LARGE: The request included a message larger than the max message size the server will accept (uncompressed_bytes=464, compressed_bytes=390)
+    delivery_test.go:271: send failure event_id=87bbe99db4e4a88aa8b9a2a11a2c40bf attempts=1 published=false unlocked=true next_attempt_at=2026-12-27T20:14:18.050733Z remaining_s=0.981 outbox_age_s=0.044 backlog=1 last_error="MESSAGE_TOO_LARGE: The request included a message larger than the max message size the server will accept (uncompressed_bytes=464, compressed_bytes=390)"
+2026/12/27 23:14:18 publish outbox 87bbe99db4e4a88aa8b9a2a11a2c40bf: MESSAGE_TOO_LARGE: The request included a message larger than the max message size the server will accept (uncompressed_bytes=464, compressed_bytes=390)
+    delivery_test.go:271: send failure event_id=87bbe99db4e4a88aa8b9a2a11a2c40bf attempts=2 published=false unlocked=true next_attempt_at=2026-12-27T20:14:20.070967Z remaining_s=1.982 outbox_age_s=1.063 backlog=1 last_error="MESSAGE_TOO_LARGE: The request included a message larger than the max message size the server will accept (uncompressed_bytes=464, compressed_bytes=390)"
+2026/12/27 23:14:20 publish outbox 87bbe99db4e4a88aa8b9a2a11a2c40bf: MESSAGE_TOO_LARGE: The request included a message larger than the max message size the server will accept (uncompressed_bytes=464, compressed_bytes=390)
+    delivery_test.go:271: send failure event_id=87bbe99db4e4a88aa8b9a2a11a2c40bf attempts=3 published=false unlocked=true next_attempt_at=2026-12-27T20:14:24.105824Z remaining_s=3.981 outbox_age_s=3.099 backlog=1 last_error="MESSAGE_TOO_LARGE: The request included a message larger than the max message size the server will accept (uncompressed_bytes=464, compressed_bytes=390)"
+    delivery_test.go:282: recovered same_event_id=87bbe99db4e4a88aa8b9a2a11a2c40bf attempts=3 published=true last_error_and_lease_cleared=true kafka_offset=1:108 worker_offset=1:109 group_next=110
+--- PASS: TestDeliveryAudit (32.95s)
+PASS
+ok  	example.com/orderflow/audit	33.148s
+$ docker compose --env-file nul -p pkp06audit-a453d626176a -f compose.yaml -f audit/compose.yaml down --volumes --remove-orphans
+ Container pkp06audit-a453d626176a-postgres-1 Stopping 
+ Container pkp06audit-a453d626176a-kafka-1 Stopping 
+ Container pkp06audit-a453d626176a-postgres-1 Stopped 
+ Container pkp06audit-a453d626176a-postgres-1 Removing 
+ Container pkp06audit-a453d626176a-postgres-1 Removed 
+ Container pkp06audit-a453d626176a-kafka-1 Stopped 
+ Container pkp06audit-a453d626176a-kafka-1 Removing 
+ Container pkp06audit-a453d626176a-kafka-1 Removed 
+ Volume pkp06audit-a453d626176a_pgdata Removing 
+ Network pkp06audit-a453d626176a_default Removing 
+ Volume pkp06audit-a453d626176a_pgdata Removed 
+ Network pkp06audit-a453d626176a_default Removed

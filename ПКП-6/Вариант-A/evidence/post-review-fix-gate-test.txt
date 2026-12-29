@@ -1,0 +1,21 @@
+﻿PS> $env:CGO_ENABLED=1; $env:CC=C:\Users\Nikit\tools\mingw\mingw64\bin\gcc.exe; C:\Users\Nikit\tools\go\bin\go.exe test -count=1 ./...
+?   	example.com/orderflow/cmd/application-command	[no test files]
+?   	example.com/orderflow/cmd/application-command-producer	[no test files]
+?   	example.com/orderflow/cmd/application-command-worker	[no test files]
+?   	example.com/orderflow/cmd/kafka-producer	[no test files]
+ok  	example.com/orderflow/cmd/order-command-worker	1.517s
+?   	example.com/orderflow/cmd/outbox-relay	[no test files]
+ok  	example.com/orderflow/internal/application	0.487s
+?   	example.com/orderflow/internal/application/memory	[no test files]
+?   	example.com/orderflow/internal/limits	[no test files]
+ok  	example.com/orderflow/internal/limits/httpclient	3.434s
+ok  	example.com/orderflow/internal/messaging	0.516s
+ok  	example.com/orderflow/internal/order	2.036s
+?   	example.com/orderflow/internal/order/memory	[no test files]
+ok  	example.com/orderflow/internal/platform/config	0.736s
+ok  	example.com/orderflow/internal/platform/httpserver	8.190s
+ok  	example.com/orderflow/internal/platform/inbox	2.428s
+ok  	example.com/orderflow/internal/platform/outbox	3.265s
+?   	example.com/orderflow/internal/platform/resilience	[no test files]
+ok  	example.com/orderflow/internal/platform/workqueue	0.933s
+test exit: 0

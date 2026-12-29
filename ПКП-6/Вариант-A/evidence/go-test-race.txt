@@ -1,0 +1,43 @@
+﻿PS> $env:CGO_ENABLED=1; $env:CC=mingw gcc; C:\Users\Nikit\tools\go\bin\go.exe test ./...
+?   	example.com/orderflow/cmd/application-command	[no test files]
+?   	example.com/orderflow/cmd/application-command-producer	[no test files]
+?   	example.com/orderflow/cmd/application-command-worker	[no test files]
+?   	example.com/orderflow/cmd/kafka-producer	[no test files]
+?   	example.com/orderflow/cmd/order-command-worker	[no test files]
+?   	example.com/orderflow/cmd/outbox-relay	[no test files]
+ok  	example.com/orderflow/internal/application	0.479s
+?   	example.com/orderflow/internal/application/memory	[no test files]
+?   	example.com/orderflow/internal/limits	[no test files]
+ok  	example.com/orderflow/internal/limits/httpclient	2.861s
+ok  	example.com/orderflow/internal/messaging	0.512s
+ok  	example.com/orderflow/internal/order	2.436s
+?   	example.com/orderflow/internal/order/memory	[no test files]
+ok  	example.com/orderflow/internal/platform/config	0.878s
+ok  	example.com/orderflow/internal/platform/httpserver	7.556s
+ok  	example.com/orderflow/internal/platform/inbox	1.571s
+ok  	example.com/orderflow/internal/platform/outbox	2.133s
+?   	example.com/orderflow/internal/platform/resilience	[no test files]
+ok  	example.com/orderflow/internal/platform/workqueue	0.656s
+test exit: 0
+
+PS> C:\Users\Nikit\tools\go\bin\go.exe test -race ./...
+?   	example.com/orderflow/cmd/application-command	[no test files]
+?   	example.com/orderflow/cmd/application-command-producer	[no test files]
+?   	example.com/orderflow/cmd/application-command-worker	[no test files]
+?   	example.com/orderflow/cmd/kafka-producer	[no test files]
+?   	example.com/orderflow/cmd/order-command-worker	[no test files]
+?   	example.com/orderflow/cmd/outbox-relay	[no test files]
+ok  	example.com/orderflow/internal/application	1.608s
+?   	example.com/orderflow/internal/application/memory	[no test files]
+?   	example.com/orderflow/internal/limits	[no test files]
+ok  	example.com/orderflow/internal/limits/httpclient	2.451s
+ok  	example.com/orderflow/internal/messaging	1.344s
+ok  	example.com/orderflow/internal/order	3.439s
+?   	example.com/orderflow/internal/order/memory	[no test files]
+ok  	example.com/orderflow/internal/platform/config	1.332s
+ok  	example.com/orderflow/internal/platform/httpserver	6.135s
+ok  	example.com/orderflow/internal/platform/inbox	2.623s
+ok  	example.com/orderflow/internal/platform/outbox	3.359s
+?   	example.com/orderflow/internal/platform/resilience	[no test files]
+ok  	example.com/orderflow/internal/platform/workqueue	1.327s
+race exit: 0
